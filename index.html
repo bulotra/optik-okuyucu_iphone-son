@@ -686,8 +686,8 @@ async function commitSheet(c){
  if(!r)return{ok:false,msg:"Okunamadı"};
  if($("#km").checked){clean=c;cv.width=c.width;cv.height=c.height;ctx.drawImage(c,0,0);applyKey(r);return{ok:true,msg:"✓ Cevap anahtarı okundu"}}
  if(r.multi.length){addAuto(c,r,"",true);return{ok:false,msg:"⚠ "+multiMsg(r.multi)+" — KAYDEDİLMEDİ, formu kontrol edin"}}
- const no=readNo(cx,c.width,c.height),bk=readBk(cx,c.width,c.height)||"A";r.bk=bk;
- const full=no&&!/\?/.test(no),rs=full?findStu(no,"",$("#sn").value):null;
+ let no=readNo(cx,c.width,c.height).replace(/^\?+(?=.)/,"");const bk=readBk(cx,c.width,c.height)||"A";r.bk=bk;
+ const rs=no?findStu(no,"",$("#sn").value):null;if(rs&&rs.no)no=rs.no;const full=!!no&&!/\?/.test(no);
  const nm=rs?rs.name:(full?"No "+no:"Öğrenci "+(S.st.length+1)),cls=rs?(rs.cls||$("#sn").value):$("#sn").value;
  const nw={name:nm,no:no||"",cls,bk,tel:rs?rs.tel:"",ans:r.ans},dup=full?findDup(no,cls):null;let upd=false;
  if(dup){beep(false);vHint("⚠ No "+no+" zaten okunmuş — seçim bekleniyor","er");
@@ -758,7 +758,7 @@ function run(keep){
  if(keep!==1){const bb=readBk(ctx,cv.width,cv.height);if(bb)$("#bk").value=bb}
  r.bk=$("#bk").value;lastRes=r;draw(r);
  if(r.multi.length){$("#an").value="";$("#no").value="";const t="⚠ "+multiMsg(r.multi)+". Bilgiler KAYDEDİLMEDİ. Formu düzeltip yeniden okutun (sarı daireler çoklu işaretleri gösterir).";setMsg(t);alert(t);return}
- $("#an").value=r.ans;if(nn){$("#no").value=nn;const rs=findStu(nn,"",$("#sn").value);if(rs){$("#nm").value=rs.name;if(rs.cls)$("#sn").value=rs.cls}}
+ $("#an").value=r.ans;if(nn){const rs=findStu(nn,"",$("#sn").value);$("#no").value=rs&&rs.no?rs.no:nn;if(rs){$("#nm").value=rs.name;if(rs.cls)$("#sn").value=rs.cls}}
  const o=scoreOf(r);setMsg(`Okundu${S.nb>1?" (Kitapçık "+r.bk+")":""}${nn?", No: "+nn:""}: ${o.d} doğru, ${o.y} yanlış, ${o.b} boş. Puan: ${o.p.toFixed(1)}`)}
 $("#rd").onclick=()=>run();
 $("#bk").onchange=()=>{if(clean)run(1)};
@@ -826,7 +826,7 @@ $("#all").onclick=async()=>{
   try{const c=await toCanvas(files[i]),cx=c.getContext("2d"),r=readSheet(cx,c.width,c.height);
    if(r&&r.multi.length){bad.push(files[i].name+" → "+multiMsg(r.multi));continue}
    if(r){const bn=files[i].name.replace(/\.[^.]+$/,""),no=readNo(cx,c.width,c.height),rs=findStu(no||bn,bn,$("#sn").value);
-    const nw={name:rs?rs.name:bn,no:no||(rs?rs.no:""),cls:rs?(rs.cls||$("#sn").value):$("#sn").value,tel:rs?rs.tel:"",bk:readBk(cx,c.width,c.height)||$("#bk").value,ans:r.ans},dup=findDup(nw.no,nw.cls);
+    const nw={name:rs?rs.name:bn,no:(rs&&rs.no)||no,cls:rs?(rs.cls||$("#sn").value):$("#sn").value,tel:rs?rs.tel:"",bk:readBk(cx,c.width,c.height)||$("#bk").value,ans:r.ans},dup=findDup(nw.no,nw.cls);
     if(dup){setMsg(`No ${nw.no} zaten okunmuş — seçim bekleniyor (${i+1}/${files.length})`);if(await askDup(dup,nw)){updSt(dup,nw);upN++}else skp.push(files[i].name+" → No "+nw.no)}
     else{addSt(nw);okN++}}}catch(e){}}
  save();
@@ -1221,8 +1221,12 @@ $("#bwc").onclick=()=>{S.wp=[];save();renderQs()};
 
 /* ===== öğrenci listesi (sınıflar) ===== */
 const nk=t=>String(t==null?"":t).trim().toLocaleLowerCase("tr"),clsv=r=>r.cls||"-";
-function findStu(no,name,cls){const R=DB.roster;
- if(no){const a=R.filter(r=>r.no&&nk(r.no)===nk(no));if(a.length===1)return a[0];const b=a.find(r=>nk(r.cls)===nk(cls));if(b)return b}
+const nno=t=>String(t==null?"":t).trim().replace(/\.0+$/,"").replace(/[\s\-_.]/g,"").toLocaleUpperCase("tr").replace(/^[0?]+/,"");
+function findStu(no,name,cls){const R=DB.roster,k=nno(no);
+ if(k){let a=R.filter(r=>r.no&&nno(r.no)===k);
+  if(!a.length&&k.indexOf("?")>=0){const re=new RegExp("^"+k.replace(/[^A-Z0-9?]/g,"").replace(/\?/g,"\\d")+"$");a=R.filter(r=>r.no&&re.test(nno(r.no)))}
+  if(!a.length&&k.length>=3&&k.indexOf("?")<0)a=R.filter(r=>r.no&&nno(r.no).length>k.length&&nno(r.no).endsWith(k));
+  if(a.length===1)return a[0];const b=a.find(r=>nk(r.cls)===nk(cls));if(b)return b}
  if(name)return R.find(r=>nk(r.name)===nk(name)&&(!cls||!r.cls||nk(r.cls)===nk(cls)))||null;
  return null}
 const rsay=t=>{const e=$("#rmsg");e.hidden=false;e.textContent=t};
@@ -1580,7 +1584,7 @@ hm.onclick=e=>{if(e.target===hm)hopen(false)};
 document.addEventListener("keydown",e=>{if(e.key==="F1"){e.preventDefault();hopen(true)}else if(e.key==="Escape"&&!hm.hidden)hopen(false)});
 
 iconize();updDL();loadSet();renderKey();renderEx();renderYt();renderRes();renderFolders();renderDisk();
-</script><div id="m"><div id="zmh"><button id="zmb" hidden>←</button><span id="zmt">Sınavlar</span></div><div id="zmv"></div><button class="fab" id="zmf" hidden></button>
+</script><div id="m"><div id="zmh"><button id="zmb" hidden>←</button><span id="zmt">Sınavlar</span></div><div id="zmv"></div><button class="fab" id="zmf" hidden></button><button class="fab" id="zmg" hidden style="bottom:calc(170px + env(safe-area-inset-bottom,0px));padding:11px 18px;font-size:15px;background:#fff;border:1px solid #c9d3f5"></button>
 <div id="zmn"><button data-n="s" class="on"><i>📚</i>Sınavlar</button><button data-n="o"><i>👥</i>Öğrenciler</button><button data-n="f"><i>⚪</i>Optikler</button><button data-n="h"><i>👤</i>Hesap</button></div><div id="zsh" hidden><div></div></div><input type="file" id="zmx" accept=".xlsx,.xls,.csv,.txt" hidden></div>
 <script>
 (function(){
@@ -1597,8 +1601,8 @@ const fcol=e=>(FO.find(f=>f.id===e.folder)||{}).color||null;
 function go2(v,push=true){if(push)H.push(V);V=v;R()}
 function back(){if(H.length){V=H.pop();if(B.classList.contains("old")){B.classList.replace("old","own")}R()}}
 function R(){const t=V.t;B.classList.toggle("old",t==="old");B.classList.toggle("own",t!=="old");
- $("#zmb").hidden=!H.length&&t==="list";$("#zmf").hidden=true;
- if(t==="old"){$("#zmt").textContent=V.title||"";return}
+ $("#zmb").hidden=!H.length&&t==="list";$("#zmf").hidden=true;$("#zmg").hidden=true;
+ if(t==="old"){$("#zmt").textContent=V.title||"";if(V.title==="Kağıtlar")nextBtns();return}
  ({list:rList,folder:rList,det:rDet,nw:rNew,pf:rPf,pff:rPff,nf:rNf,col:rCol})[t]();}
 const card=(ic,bg,t,s,ex,cl)=>`<div class="cd ${cl||""}"><span class="ico" style="background:${bg}">${ic}</span><div style="flex:1"><b>${E(t)}</b><small>${s||""}</small></div>${ex||""}</div>`;
 function rList(){const fo=V.t==="folder"?FO.find(f=>f.id===V.id):null;$("#zmt").textContent=fo?fo.name:"Sınavlar";
@@ -1659,7 +1663,7 @@ function saveNew(){if(V.t!=="nw")return;const n=$("#zdn").value.trim();D.name=n;
 function rDet(){$("#zmt").textContent=S.name;const T=["Kağıtlar","Anahtarlar","Raporlar"],tk=["p","k","r"];
  let h=`<div class="tabs">${T.map((t,i)=>`<span data-t="${tk[i]}" class="${tab===tk[i]?"on":""}">${["🗂","🔑","📊"][i]} ${t}</span>`).join("")}</div>`;
  if(tab==="p"){h+=S.st.length?S.st.map((x,i)=>{let n="";try{n=scoreOf(x).net}catch(_){}return card("📝","#e8eefc",x.name||"Öğrenci",(x.no||"")+(x.cls?" · "+E(x.cls):""),`<span class="pill p-ok">Net ${n!==""?(+n).toFixed(2):""}</span>`)}).join(""):'<div class="emp">Kayıt bulunmuyor</div>';
-  $("#zmf").hidden=false;$("#zmf").textContent="📷  Kağıt Oku";$("#zmf").onclick=()=>{S.key.some(Boolean)||tst("Önce cevap anahtarı ekleyin");$("#km").checked=false;old("Kağıtlar","b",()=>$("#cam").click())}}
+  $("#zmf").hidden=false;$("#zmf").textContent=S.st.length?"📷  Sıradaki Öğrenci":"📷  Kağıt Oku";$("#zmf").onclick=()=>{S.key.some(Boolean)||tst("Önce cevap anahtarı ekleyin");$("#km").checked=false;old("Kağıtlar","b",()=>$("#cam").click())};const g=$("#zmg");g.hidden=false;g.textContent="🖼  Fotoğraftan Ekle";g.onclick=()=>old("Kağıtlar","b",()=>$("#fi").click())}
  else if(tab==="k"){const K=eb==="A"?S.key:(S.kb[eb]=S.kb[eb]||[]);
   if(S.nb>1)h+=`<div class="chips">${"ABCD".slice(0,S.nb).split("").map(b=>`<span class="${b===eb?"on":""}" data-kb="${b}">Kitapçık ${b}</span>`).join("")}</div>`;
   for(let i=0;i<S.n;i++)h+=`<div class="kr"><i>${i+1})</i>${"ABCDE".slice(0,S.ch).split("").map(c=>`<button class="o ${(K[i]||"").includes(c)?"s":""}" data-q="${i}" data-c="${c}">${c}</button>`).join("")}<u data-p="${i}">${+(+S.pt[i]||0).toFixed(2)}</u></div>`;
@@ -1670,6 +1674,7 @@ function rDet(){$("#zmt").textContent=S.name;const T=["Kağıtlar","Anahtarlar",
   d=T.closest("[data-kb]");if(d){eb=d.dataset.kb;return rDet()}
   d=T.closest("[data-p]");if(d){const i=+d.dataset.p,v=prompt("Soru "+(i+1)+" puanı",S.pt[i]);if(v!==null&&!isNaN(+v.replace(",","."))){S.pt[i]=+v.replace(",",".");save();rDet()}return}
   d=T.closest("[data-q]");if(d){const i=+d.dataset.q,c=d.dataset.c,K=eb==="A"?S.key:(S.kb[eb]=S.kb[eb]||[]),k=K[i]||"";K[i]=k===c?"":c;save();renderKey();rDet()}}}
+function nextBtns(){const f=$("#zmf"),g=$("#zmg");f.hidden=false;f.textContent="📷  Sıradaki Öğrenciyi Oku";f.onclick=()=>{if(!S.key.some(Boolean))tst("Önce cevap anahtarı ekleyin");$("#km").checked=false;$("#cam").click()};g.hidden=false;g.textContent="🖼  Fotoğraftan Ekle";g.onclick=()=>$("#fi").click()}
 function old(title,sec,fn){const prev=V;H.push(V);V={t:"old",title};go(sec);R();fn&&setTimeout(fn,50)}
 function sheet(){const s=$("#zsh");s.hidden=false;s.firstElementChild.innerHTML=`<h4>Cevap Anahtarı Ekle</h4><div class="opts"><div data-a="cam"><i style="background:#d9e6fb">📷</i>Kamera</div><div data-a="img"><i style="background:#fbe8d2">🧾</i>Belge Tara</div><div data-a="xl"><i style="background:#dcecdf">📗</i>Excel</div><div data-a="tx"><i style="background:#f6dde3">📖</i>Metin / MEB</div></div>`;
  s.onclick=e=>{let a=e.target.closest("[data-a]");if(!a&&e.target.closest("#zsh>div"))return;s.hidden=true;if(!a)return;a=a.dataset.a;
