@@ -511,17 +511,20 @@ function pos(i,c,W,H){
  return{x:(k.x1+dx*c)*W,y:y*H,r:Math.max(2,Math.round(sp*.3))};
 }
 function readSheet(cx,W,H){
- let ans="",info=[],multi=[];
+ let ans="",info=[],multi=[];const D=cx.getImageData(0,0,W,H).data;
  for(let i=0;i<S.n;i++){
-  const d=[];
+  const d=[],f=[];
   for(let c=0;c<S.ch;c++){
    const p=pos(i,c,W,H);if(!p)return null;
-   const x=Math.max(0,Math.min(W-2*p.r,Math.round(p.x-p.r))),y=Math.max(0,Math.min(H-2*p.r,Math.round(p.y-p.r)));
-   const px=cx.getImageData(x,y,2*p.r,2*p.r).data;let s=0;
-   for(let j=0;j<px.length;j+=4)s+=(px[j]+px[j+1]+px[j+2])/3;
-   d.push(1-s/(px.length/4)/255);}
+   const r=p.r,x0=Math.max(0,Math.round(p.x-r)),y0=Math.max(0,Math.round(p.y-r)),x1=Math.min(W-1,Math.round(p.x+r)),y1=Math.min(H-1,Math.round(p.y+r)),r2=r*r;
+   let s=0,n=0;const ls=[];
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const dx=x-p.x,dy=y-p.y;if(dx*dx+dy*dy>r2)continue;const k=(y*W+x)*4,l=(D[k]*77+D[k+1]*150+D[k+2]*29)>>8;s+=l;n++;ls.push(l)}
+   d.push(n?1-s/n/255:0);f.push(ls)}
   const m=[...d].sort((a,b)=>a-b)[(d.length-1)>>1];
-  const sel=d.map((v,c)=>v-m>S.thr/100?c:-1).filter(c=>c>=0);
+  let sel=d.map((v,c)=>v-m>S.thr/100?c:-1).filter(c=>c>=0);
+  if(sel.length>1){ /* doluluk oranı: zayıf leke/silinti izlerini gerçek işaretten ayır */
+   const t=255*(1-m)*.72,fr=sel.map(c=>f[c].filter(l=>l<t).length/(f[c].length||1)),mx=Math.max(...fr),k=sel.filter((c,j)=>fr[j]>=mx*.55);
+   if(k.length&&k.length<sel.length)sel=k}
   ans+=sel.length===0?"-":sel.length===1?L[sel[0]]:"*";info.push(sel);if(sel.length>1)multi.push(i+1)}
  return{ans,info,multi};
 }
@@ -617,14 +620,18 @@ function tryFrame(fr,cs,s,w,h){
  let sg=0;for(let i=0;i<4;i++){const a=pts[i],b2=pts[(i+1)%4],c=pts[(i+2)%4],cr=(b2[0]-a[0])*(c[1]-b2[1])-(b2[1]-a[1])*(c[0]-b2[0]);sg+=cr>0?1:-1}
  if(Math.abs(sg)!==4)return{ok:false,msg:"Form şekli uyuşmuyor"};
  /* 180 derece belirsizliği: ara kareler (formun kenarlarındaki ek kareler) formda asimetrik yerleştirilmiştir */
- let nx=0;const Hi=homog(pts,GEO.SQ);
- if(Hi&&GEO.mid.length){let a=0,b=0;const tol=Math.min(GEO.W,GEO.H)*.09;
-  for(const c of cand.slice(4)){if(c.fl<.8||c.n<ma*.7||c.n>ma*1.35)continue;const[X,Y]=hap(Hi,c.x,c.y);
-   if(GEO.mid.some(m=>Math.hypot(X-m[0],Y-m[1])<tol)){a++;nx++}
-   else if(GEO.mid.some(m=>Math.hypot(X-(GEO.W-m[0]),Y-(GEO.H-m[1]))<tol)){b++;nx++}}
-  if(b>a)pts=[pts[2],pts[3],pts[0],pts[1]]}
+ let nx=0,res=0,mids=[];const Hi=homog(pts,GEO.SQ);
+ if(Hi&&GEO.mid.length){const tol=Math.min(GEO.W,GEO.H)*.09,A=[],Bf=[];
+  for(const c of cand.slice(4)){if(c.fl<.8||c.n<ma*.7||c.n>ma*1.35)continue;const[X,Y]=hap(Hi,c.x,c.y);let bm=null,bd=1e9,fp=false;
+   for(const m of GEO.mid){let d=Math.hypot(X-m[0],Y-m[1]);if(d<bd){bd=d;bm=m;fp=false}d=Math.hypot(X-(GEO.W-m[0]),Y-(GEO.H-m[1]));if(d<bd){bd=d;bm=m;fp=true}}
+   if(bd<tol)(fp?Bf:A).push({c,m:bm,d:bd})}
+  const win=Bf.length>A.length?Bf:A;if(Bf.length>A.length)pts=[pts[2],pts[3],pts[0],pts[1]];
+  nx=win.length;res=win.reduce((a,o)=>Math.max(a,o.d),0)/Math.min(GEO.W,GEO.H);
+  mids=win.map(o=>[(o.c.x+.5)/s,(o.c.y+.5)/s,o.m[0],o.m[1]])}
+ /* oran doğrulama: orta kareler homografiden beklenen yerden saparsa kâğıt eğri/kırışık */
+ if(nx&&res>.03)return{ok:false,msg:"Form düz değil (kâğıdı düzleştirin)"};
  const sz=Math.sqrt(ma)/s;
- return{ok:true,pts:pts.map(p=>[(p[0]+.5)/s,(p[1]+.5)/s]),L:FL/s,sz,extra:nx}}
+ return{ok:true,pts:pts.map(p=>[(p[0]+.5)/s,(p[1]+.5)/s]),L:FL/s,sz,extra:nx,res,mids}}
 function findSheet(src,sw,sh){
  const{g,w,h,s}=lumaOf(src,sw,sh,GEO.scan||720),b=dil(binar(g,w,h,Math.max(8,Math.round(Math.max(w,h)/30))),w,h),cs=comps(b,w,h);
  const rings=[];let cut=false;
@@ -644,16 +651,24 @@ function refinePt(cx,sw,sh,p,sz){const hw=Math.round(Math.max(4,sz*.8)),x0=Math.
  if(mx-mn<40)return p;const t=(mn+mx)/2;let sw2=0,sx=0,sy=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=t-l[y*w+x];if(v>0){sw2+=v;sx+=v*(x+.5);sy+=v*(y+.5)}}
  return sw2>0?[x0+sx/sw2,y0+sy/sw2]:p}
-function warpSheet(c,pts){const sw=c.width,sh=c.height,sd=c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,sw,sh).data,
+function homogLS(P,Q){const n=P.length;if(n<=4)return homog(P.slice(0,4),Q.slice(0,4));
+ const s1=Math.max(...P.flat()),s2=Math.max(...Q.flat()),N=Array.from({length:8},()=>new Array(9).fill(0));
+ for(let i=0;i<n;i++){const x=P[i][0]/s1,y=P[i][1]/s1,u=Q[i][0]/s2,v=Q[i][1]/s2;
+  for(const[w,t]of[[[x,y,1,0,0,0,-u*x,-u*y],u],[[0,0,0,x,y,1,-v*x,-v*y],v]])for(let a=0;a<8;a++){for(let b=0;b<8;b++)N[a][b]+=w[a]*w[b];N[a][8]+=w[a]*t}}
+ for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(N[r][c])>Math.abs(N[p][c]))p=r;
+  if(Math.abs(N[p][c])<1e-12)return homog(P.slice(0,4),Q.slice(0,4));[N[c],N[p]]=[N[p],N[c]];
+  for(let r=0;r<8;r++){if(r===c)continue;const f=N[r][c]/N[c][c];if(f)for(let k=c;k<9;k++)N[r][k]-=f*N[c][k]}}
+ const h=N.map((r,i)=>r[8]/r[i]),k=s2/s1;return[h[0]*k,h[1]*k,h[2]*s2,h[3]*k,h[4]*k,h[5]*s2,h[6]/s1,h[7]/s1]}
+function warpSheet(c,pts,ex){const sw=c.width,sh=c.height,sd=c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,sw,sh).data,
  ow=Math.round(GEO.W*WK),oh=Math.round(GEO.H*WK),out=document.createElement("canvas");out.width=ow;out.height=oh;
- const oc=out.getContext("2d",{willReadFrequently:true}),od=oc.createImageData(ow,oh),o=od.data,H=homog(GEO.SQ.map(p=>[p[0]*WK,p[1]*WK]),pts);if(!H)return null;
+ const oc=out.getContext("2d",{willReadFrequently:true}),od=oc.createImageData(ow,oh),o=od.data,H=homogLS([...GEO.SQ,...(ex||[]).map(m=>[m[2],m[3]])].map(p=>[p[0]*WK,p[1]*WK]),[...pts,...(ex||[]).map(m=>[m[0],m[1]])]);if(!H)return null;
  for(let y=0;y<oh;y++)for(let x=0;x<ow;x++){const[u,v]=hap(H,x,y),o4=(y*ow+x)*4;
   if(u<0||v<0||u>=sw-1||v>=sh-1){o[o4]=o[o4+1]=o[o4+2]=255;o[o4+3]=255;continue}
   const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,i=(y0*sw+x0)*4,j=i+sw*4;
   for(let k=0;k<3;k++)o[o4+k]=(sd[i+k]*(1-fx)+sd[i+4+k]*fx)*(1-fy)+(sd[j+k]*(1-fx)+sd[j+4+k]*fx)*fy;o[o4+3]=255}
  oc.putImageData(od,0,0);return out}
 function normSheet(c,r){r=r||findSheet(c,c.width,c.height);if(!r.ok)return null;
- const cx=c.getContext("2d",{willReadFrequently:true}),pts=r.pts.map(p=>refinePt(cx,c.width,c.height,p,r.sz));return warpSheet(c,pts)}
+ const cx=c.getContext("2d",{willReadFrequently:true}),pts=r.pts.map(p=>refinePt(cx,c.width,c.height,p,r.sz)),ex=(r.mids||[]).map(m=>{const q=refinePt(cx,c.width,c.height,[m[0],m[1]],r.sz);return[q[0],q[1],m[2],m[3]]});return warpSheet(c,pts,ex)}
 
 /* ===== otomatik okuma döngüsü ===== */
 function vHint(t,k){const e=$("#vs");e.textContent=t;e.className=k||""}
