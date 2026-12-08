@@ -171,6 +171,16 @@ body.old #zmv{display:none}body.own main{display:none}body.old main{padding-top:
 .rad{margin-left:auto;width:30px;height:30px;border-radius:50%;border:2px solid #888;flex:none}.rad.on{background:#0a7cff;border-color:#0a7cff;color:#fff;text-align:center;line-height:26px}.cd.sel{background:#e8f3ff;border:2px solid #0a7cff}
 .emp{text-align:center;color:#777;margin:90px 0;font-size:18px}.toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:20px;z-index:50}
 </style><style>#d .box:nth-of-type(2){display:none}body.m main{padding-bottom:100px}body.m #fg,body.m #fg2{display:none}</style><style>
+#rsc{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top,0px));z-index:300;max-width:420px;margin:auto;background:rgba(20,33,61,.94);color:#fff;border-radius:16px;padding:10px 14px 12px;box-shadow:0 6px 20px rgba(0,0,0,.45);border-left:6px solid #2e9e5b;overflow:hidden;font-family:system-ui,sans-serif}
+#rsc[hidden]{display:none}#rsc.up{border-left-color:#f08c00}
+#rsc .n{font-size:17px;font-weight:700;display:flex;justify-content:space-between;gap:8px}#rsc .n button{background:none;border:0;color:#fff;font-size:18px;padding:0 2px;cursor:pointer}
+#rsc .s{font-size:13px;opacity:.8;margin:1px 0 8px}
+#rsc .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+#rsc .g div{background:rgba(255,255,255,.12);border-radius:10px;padding:5px 0;font-size:11px;opacity:1}#rsc .g b{display:block;font-size:19px}
+#rsc .g .d b{color:#6ee7a0}#rsc .g .y b{color:#ff8a8a}#rsc .g .p b{color:#ffd166}
+#rsc i{position:absolute;left:0;bottom:0;height:4px;background:#fff;opacity:.7;width:100%;transform-origin:left;animation:rscb 10s linear forwards}
+@keyframes rscb{to{transform:scaleX(0)}}
+</style><style>
 body.m{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body.m input,body.m select,body.m textarea{font-size:16px}
 #zmh{height:calc(62px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
@@ -537,7 +547,7 @@ function camFail(t){setMsg(t);
   el.style.cssText="position:fixed;left:10px;right:10px;bottom:16px;z-index:99;background:#7f1d1d;color:#fff;padding:12px 14px;border-radius:8px;font-size:14px;line-height:1.4;box-shadow:0 4px 16px rgba(0,0,0,.4)";
   el.onclick=()=>{el.hidden=true};document.body.appendChild(el)}
  el.textContent=t;el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>{el.hidden=true},9000)}
-$("#cam").onclick=async()=>{
+$("#cam").onclick=async()=>{try{primeSpeech()}catch(e){}
  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){
   camFail("Canlı kamera bu açılışta kullanılamıyor (dosya, güvenli https olmayan bağlantıdan veya uygulama içi görüntüleyiciden açılmış). Telefonun kamera uygulaması açılıyor; olmazsa dosyayı Chrome ile açın.");
@@ -669,7 +679,8 @@ async function grab(v,r){AU.busy=true;
   const w=normSheet(c,r);if(!w){AU.st="w";AU.n=0;beep(false);vHint("Form düzeltilemedi, tekrar deneyin","er");AU.lm="Form düzeltilemedi";AU.lo=false;return}
   const o=await commitSheet(w);AU.st="w";AU.n=0;AU.prev=null;AU.miss=0;
   beep(o.ok);vHint(o.msg,o.ok?"ok":"er");AU.lm=o.msg;AU.lo=o.ok;
-  if(o.ok&&o.added){AU.cnt++;AU.list.push(o.label);vList()}}
+  if(o.ok&&o.added){AU.cnt++;AU.list.push(o.label);vList()}
+  if(o.wait)await o.wait}
  catch(e){console.error(e);AU.st="w";beep(false);vHint("Hata: "+e.message,"er")}
  finally{AU.busy=false}}
 function multiMsg(m){return (m.length>1?"Sorular ":"Soru ")+m.join(", ")+" için birden fazla şık işaretlenmiş"}
@@ -696,7 +707,8 @@ async function commitSheet(c){
  save();
  const o=scoreOf(r);addAuto(c,r,no);
  const lbl=rs&&full?no+" "+nm:nm;
- return{ok:true,added:true,label:lbl+(upd?" (güncellendi)":""),msg:`✓ ${upd?"Güncellendi — ":""}${lbl}: ${o.d} D · ${o.y} Y · ${o.b} B${full?"":" (numara okunamadı)"}`}}
+ const nc=o.m?o.net/(o.m/o.k):0;let wait=null;try{wait=showCard({name:nm,no:full?no:"",cls,d:o.d,y:o.y,net:nc,p:o.p,upd})}catch(e){}
+  return{ok:true,added:true,wait,label:lbl+(upd?" (güncellendi)":""),msg:`✓ ${upd?"Güncellendi — ":""}${lbl}: ${o.d} D · ${o.y} Y · ${o.b} B${full?"":" (numara okunamadı)"}`}}
 function addAuto(c,r,no,dup){ /* görüntüyü kaydet ve ana tuvalde göster */
  c.toBlob(b=>{const f=new File([b],"Oto "+stamp()+"-"+(no||files.length+1)+".jpg",{type:"image/jpeg"});
   files.push(f);keepImgs([f]);idx=files.length-1;renderFiles()},"image/jpeg",.9);
@@ -813,7 +825,7 @@ $("#sv").onclick=async()=>{
  {const fn=files[idx]?files[idx].name.replace(/\.[^.]+$/,""):"";let nm=$("#nm").value||"Öğrenci "+(S.st.length+1),no=$("#no").value,cls=$("#sn").value;
   const rs=findStu(no,nm,cls);if(rs&&nm===fn){nm=rs.name;if(!cls)cls=rs.cls||""}
   const nw={name:nm,no,cls,bk:$("#bk").value,tel:rs?rs.tel:"",ans:norm($("#an").value)},dup=findDup(no,cls);
-  if(dup){if(!await askDup(dup,nw)){setMsg(`⚠ No ${no} zaten kayıtlı — güncelleme iptal edildi, eski kayıt korundu. Numara yanlış okunduysa No alanını düzeltip tekrar “Kaydet”e basın.`);return}updSt(dup,nw)}else addSt(nw)}
+  if(dup){if(!await askDup(dup,nw)){setMsg(`⚠ No ${no} zaten kayıtlı — güncelleme iptal edildi, eski kayıt korundu. Numara yanlış okunduysa No alanını düzeltip tekrar “Kaydet”e basın.`);return}updSt(dup,nw)}else addSt(nw);try{const o=scoreOf({ans:nw.ans,bk:nw.bk});showCard({name:nm,no:no||"",cls,d:o.d,y:o.y,net:o.m?o.net/(o.m/o.k):0,p:o.p,upd:!!dup})}catch(e){}}
  save();$("#no").value="";
  if(idx+1<files.length)await openFile(idx+1);else{setMsg("Kaydedildi. Sıradaki formu çekebilir ya da Sonuçlar sekmesine geçebilirsiniz.");$("#an").value="";if(camUsed&&!navigator.maxTouchPoints)$("#cam").click()}};
 $("#all").onclick=async()=>{
@@ -1587,6 +1599,22 @@ iconize();updDL();loadSet();renderKey();renderEx();renderYt();renderRes();render
 </script><div id="m"><div id="zmh"><button id="zmb" hidden>←</button><span id="zmt">Sınavlar</span></div><div id="zmv"></div><button class="fab" id="zmf" hidden></button><button class="fab" id="zmg" hidden style="bottom:calc(170px + env(safe-area-inset-bottom,0px));padding:11px 18px;font-size:15px;background:#fff;border:1px solid #c9d3f5"></button>
 <div id="zmn"><button data-n="s" class="on"><i>📚</i>Sınavlar</button><button data-n="o"><i>👥</i>Öğrenciler</button><button data-n="f"><i>⚪</i>Optikler</button><button data-n="h"><i>👤</i>Hesap</button></div><div id="zsh" hidden><div></div></div><input type="file" id="zmx" accept=".xlsx,.xls,.csv,.txt" hidden></div>
 <script>
+(function(){let T=0,ses=localStorage.getItem("omr_ses")!=="0";
+const f=(n,d)=>String(+(+n).toFixed(d)).replace(".",",");
+window.primeSpeech=function(){try{if(ses&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}};
+function say(c){if(!ses||!window.speechSynthesis)return;try{speechSynthesis.cancel();
+ let t=(c.name?c.name+". ":"")+(c.no?"Numara "+c.no.split("").join(" ")+". ":"Numara okunamadı. ")+"Doğru "+c.d+". Yanlış "+c.y+". Net "+f(c.net,2).replace(",", " virgül ")+". Puan "+f(c.p,1).replace(",", " virgül ")+".";
+ const u=new SpeechSynthesisUtterance(t);u.lang="tr-TR";u.rate=.95;const v=speechSynthesis.getVoices().find(x=>/^tr/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+let R=null;
+function hide(){clearTimeout(T);const e=document.getElementById("rsc");if(e)e.hidden=true;try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(x){}const r=R;R=null;if(r)r()}
+window.showCard=function(c){return new Promise(ok=>{let e=document.getElementById("rsc");
+ if(R){const r=R;R=null;r()}
+ if(!e){e=document.createElement("div");e.id="rsc";e.hidden=true;document.body.appendChild(e);e.onclick=ev=>{if(ev.target.id==="rsv"){ses=!ses;try{localStorage.setItem("omr_ses",ses?"1":"0")}catch(x){}ev.target.textContent=ses?"🔊":"🔇";if(!ses&&window.speechSynthesis)speechSynthesis.cancel();ev.stopPropagation();return}hide()}}
+ e.className=c.upd?"up":"";
+ e.innerHTML='<div class="n"><span>'+esc(c.name||"")+'</span><button id="rsv">'+(ses?"🔊":"🔇")+'</button></div><div class="s">'+(c.no?"No "+esc(c.no):"Numara okunamadı")+(c.cls?" · "+esc(c.cls):"")+(c.upd?" · güncellendi":"")+'</div><div class="g"><div class="d"><b>'+c.d+'</b>Doğru</div><div class="y"><b>'+c.y+'</b>Yanlış</div><div><b>'+f(c.net,2)+'</b>Net</div><div class="p"><b>'+f(c.p,1)+'</b>Puan</div></div><i></i>';
+ R=ok;e.hidden=false;clearTimeout(T);T=setTimeout(hide,10000);say(c)})}
+})();
+</script><script>
 (function(){
 const $=s=>document.querySelector(s),E=esc,B=document.body;B.classList.add("m","own");
 const COL=["#f44336","#e91e63","#9c27b0","#673ab7","#7c4dff","#3f51b5","#2196f3","#03a9f4","#00bcd4","#009688","#4caf50","#8bc34a","#ffc107","#ff9800","#cddc39","#ff5722","#795548","#9e9e9e","#607d8b","#000000"];
