@@ -191,6 +191,11 @@ body.old main{padding-top:calc(74px + env(safe-area-inset-top,0px))}
 .fab{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 body.m{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 #vw{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+</style><style>
+#vw{width:100vw;height:100vh;height:100dvh;max-width:100vw;overflow:hidden;box-sizing:border-box}
+#vw #vt{white-space:normal;font-size:13px;line-height:1.3;padding:8px 10px;max-width:100%;box-sizing:border-box}
+#vw #vg{inset:auto}
+html:has(#vw:not([hidden])),body:has(#vw:not([hidden])){overflow:hidden}
 </style></head><body>
 <header style="display:none"><span class="logo" id="lg"></span>Optik Okuyucu<small>Tarama veya fotoğraftan optik form okuma, otomatik puanlama</small><span id="cur"></span><button class="b g" id="hb" title="Yardım (F1)">Yardım</button></header>
 <nav><button data-t="d" class="on">📁 Sınavlar</button><button data-t="f">✅ Biten Sınavlar</button><button data-t="a">1. Sınav</button><button data-t="b">2. Okuma</button><button data-t="c">3. Sonuçlar</button><button data-t="e">4. Öğrenciler</button><button data-t="g">🖨 Optik Formlar</button></nav>
@@ -543,7 +548,7 @@ function addShot(c){
   files.push(f);keepImgs([f]);renderFiles();openFile(files.length-1)},"image/jpeg",.92)}
 $("#fc").onchange=e=>{if(!e.target.files.length)return;camUsed=true;
  const n=files.length,nf=[...e.target.files];files.push(...nf);keepImgs(nf);e.target.value="";renderFiles();openFile(n)};
-function stopCam(){clearTimeout(AU.tm);AU.tm=0;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("#vw").hidden=true}
+function stopCam(){clearTimeout(AU.tm);AU.tm=0;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("#vw").hidden=true;try{lockVp(false)}catch(e){}}
 function camFail(t){setMsg(t);
  let el=document.getElementById("camtoast");
  if(!el){el=document.createElement("div");el.id="camtoast";
@@ -557,7 +562,7 @@ $("#cam").onclick=async()=>{try{primeSpeech()}catch(e){}
   $("#fc").click();return}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
   try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
-  $("#v").srcObject=stream;$("#vw").hidden=false;try{$("#v").play()}catch(e){}camUsed=true;AU.st="s";AU.n=0;AU.prev=null;AU.miss=0;AU.busy=false;AU.cnt=0;AU.list=[];vHint("Formu kameraya gösterin");vList();clearTimeout(AU.tm);AU.tm=setTimeout(camLoop,300)}
+  $("#v").srcObject=stream;$("#vw").hidden=false;try{lockVp(true)}catch(e){}try{$("#v").play()}catch(e){}camUsed=true;AU.st="s";AU.n=0;AU.prev=null;AU.miss=0;AU.busy=false;AU.cnt=0;AU.list=[];vHint("Formu kameraya gösterin");vList();clearTimeout(AU.tm);AU.tm=setTimeout(camLoop,300)}
  catch(e){const n=e&&e.name;
   const m=n==="NotAllowedError"||n==="SecurityError"?"Kamera izni verilmedi. Chrome'da adres çubuğunun solundaki simgeye dokunup Site ayarları → Kamera → İzin ver yapın, sayfayı yenileyin."
    :n==="NotFoundError"||n==="OverconstrainedError"?"Kamera bulunamadı."
@@ -679,7 +684,7 @@ function camLoop(){if(!stream)return;const v=$("#v");
  if(v.videoWidth&&!AU.busy&&$("#auto").checked){try{camStep(v)}catch(e){console.error(e)}}
  else if(!$("#auto").checked){$("#vg").className="";vHint("Otomatik kapalı — “Elle çek” ile fotoğraf çekin")}
  AU.tm=setTimeout(camLoop,100)}
-function camStep(v){const sw=v.videoWidth,sh=v.videoHeight,r=findSheet(v,sw,sh),g=$("#vg");
+function camStep(v){try{fitGuide(v)}catch(e){}const sw=v.videoWidth,sh=v.videoHeight,r=findSheet(v,sw,sh),g=$("#vg");
  if(!r.ok){AU.n=0;AU.prev=null;AU.miss++;g.className="";if(AU.st==="w"&&AU.miss>=8){AU.st="s";}
   if(AU.st==="s")vHint(r.msg+" — formu çerçevenin içine alın");return}
  AU.miss=0;g.className="ok";
@@ -1624,7 +1629,7 @@ iconize();updDL();loadSet();renderKey();renderEx();renderYt();renderRes();render
 const f=(n,d)=>String(+(+n).toFixed(d)).replace(".",",");
 window.primeSpeech=function(){try{if(ses&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}};
 function say(c){if(!ses||!window.speechSynthesis)return;try{speechSynthesis.cancel();
- let t=(c.name?c.name+". ":"")+(c.no?"Numara "+c.no.split("").join(" ")+". ":"Numara okunamadı. ")+"Doğru "+c.d+". Yanlış "+c.y+". Net "+f(c.net,2).replace(",", " virgül ")+". Puan "+f(c.p,1).replace(",", " virgül ")+".";
+ let t=(c.name?c.name+", ":"")+(c.no?"numara "+c.no.split("").join(" ")+", ":"numara okunamadı, ")+"doğru "+c.d+", yanlış "+c.y+", net "+f(c.net,2).replace(",", " virgül ")+", puan "+f(c.p,1).replace(",", " virgül ");
  const u=new SpeechSynthesisUtterance(t);u.lang="tr-TR";u.rate=.95;const v=speechSynthesis.getVoices().find(x=>/^tr/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
 let R=null;
 function hide(){clearTimeout(T);const e=document.getElementById("rsc");if(e)e.hidden=true;try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(x){}const r=R;R=null;if(r)r()}
@@ -1743,4 +1748,9 @@ $("#zmn").onclick=e=>{const b=e.target.closest("button");if(!b)return;document.q
 document.addEventListener("click",e=>{if(e.target.closest("#cx")&&V.t==="old"){}},true);
 R();
 })();
-</script><script>if("serviceWorker"in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script></body></html>
+</script><script>if("serviceWorker"in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script><script>
+window.lockVp=function(on){try{const m=document.querySelector('meta[name="viewport"]');m.content=on?"width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover":"width=device-width,initial-scale=1,viewport-fit=cover";scrollTo(0,0)}catch(e){}};
+window.fitGuide=function(v){const g=document.getElementById("vg"),w=v.videoWidth,h=v.videoHeight;if(!g||!w||!h)return;
+ const r=v.getBoundingClientRect(),k=Math.min(r.width/w,r.height/h),dw=w*k,dh=h*k,x=r.left+(r.width-dw)/2,y=r.top+(r.height-dh)/2,m=.03;
+ g.style.left=(x+dw*m)+"px";g.style.top=(y+dh*m)+"px";g.style.width=(dw*(1-2*m))+"px";g.style.height=(dh*(1-2*m))+"px";g.style.right="auto";g.style.bottom="auto"};
+</script></body></html>
